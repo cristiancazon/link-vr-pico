@@ -1,0 +1,23 @@
+# >>> pico-cli managed: do not edit >>>
+/.agents/skills/pico-unity-build/
+/.agents/skills/pico-unity-buildingblocks/
+/.agents/skills/pico-unity-init/
+/.agents/skills/pico-unity-package-manager/
+/.agents/skills/pico-unity-spatial/
+/.agents/skills/spatialadapter-camera-window-api/
+/.agents/skills/spatialadapter-components-api/
+/.agents/skills/spatialadapter-input-api/
+/.agents/skills/spatialadapter-lighting/
+/.agents/skills/spatialadapter-runtime-core-api/
+/.agents/skills/spatialadapter-runtime-overview/
+/.agents/skills/spatialadapter-scene-setup/
+/.agents/skills/spatialadapter-spatial-camera-focus/
+/.agents/skills/spatialadapter-ui/
+/.agents/skills/spatialml-debugging/
+/.agents/skills/spatialml/
+/.agents/skills/update-pico-unity-sdk/
+/PICO-UNITY-AGENTIC-TOOLS.AGENTS.md
+/.pico-env.json
+/.pico/
+/.pico-setup-resources.*.tmp/
+# <<< pico-cli managed <<<

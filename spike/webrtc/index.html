@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Link VR · Prueba WebRTC</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font: 16px/1.5 system-ui, sans-serif;
+        color: #ecf1f5;
+        background: #151b20;
+      }
+      body { margin: 0; }
+      main { max-width: 64rem; margin: 0 auto; padding: 2rem 1.25rem; }
+      h1 { margin: 0; font-size: 2rem; }
+      p { margin: 0.5rem 0 1rem; color: #bdcad5; }
+      a { color: #91e2ce; }
+      [hidden], [data-view="room"] .diagnostic-only { display: none !important; }
+      .controls { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+      button {
+        padding: 0.55rem 0.85rem;
+        border: 1px solid #52616f;
+        border-radius: 0.4rem;
+        color: inherit;
+        background: #26313b;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:disabled { cursor: default; opacity: 0.55; }
+      button:focus-visible { outline: 2px solid #91e2ce; outline-offset: 3px; }
+      #start, #join-room { color: #152522; background: #91e2ce; border-color: #91e2ce; font-weight: 650; }
+      #room-form { display: flex; align-items: end; gap: 0.65rem; flex-wrap: wrap; }
+      #room-form label { display: grid; gap: 0.3rem; }
+      #room-code { width: 9rem; padding: 0.55rem; color: inherit; background: #0d1114; border: 1px solid #52616f; border-radius: 0.4rem; font: inherit; text-transform: uppercase; }
+      #room-code-label { font-variant-numeric: tabular-nums; letter-spacing: 0.12em; }
+      #status[data-phase="connected"] { color: #91e2ce; }
+      #status[data-phase="error"] { color: #ffc6ae; }
+      .preview {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: minmax(0, 1fr) 14rem;
+        align-items: start;
+      }
+      #video-stage {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        background: #0d1114;
+        border-radius: 0.5rem;
+      }
+      #video-content {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 100%;
+        height: 100%;
+        transform: translate(-50%, -50%);
+      }
+      #video, #anchor-frame, #anchor-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #anchor-overlay { touch-action: none; user-select: none; }
+      #anchor-overlay[data-ready="true"] { cursor: crosshair; }
+      .anchor-tools { margin-top: 0.8rem; }
+      .annotation-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+      .annotation-controls fieldset { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0; border: 1px solid #35414b; border-radius: 0.4rem; }
+      .annotation-controls legend { padding: 0 0.25rem; }
+      .annotation-controls input { accent-color: #91e2ce; }
+      .anchor-tools p { margin-bottom: 0.4rem; }
+      .anchor-tools summary { cursor: pointer; }
+      .anchor-tools pre { overflow: auto; max-height: 12rem; background: #0d1114; padding: 0.65rem; }
+      dl { margin: 0; padding: 0.85rem 1rem; border: 1px solid #35414b; border-radius: 0.5rem; }
+      dt { color: #bdcad5; font-size: 0.875rem; }
+      dd { margin: 0 0 0.6rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+      dd:last-child { margin-bottom: 0; }
+      @media (max-width: 44rem) { .preview { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="page-title">Link VR · Prueba WebRTC</h1>
+      <p class="diagnostic-only">Abre la app en PICO y crea una oferta desde esta página para recibir el video. <a href="/room">Entrar a una sala</a></p>
+      <section id="room-entry" hidden aria-label="Acceso a la sala">
+        <p>Ingresa el código de seis caracteres que aparece en el visor PICO.</p>
+        <form id="room-form" novalidate>
+          <label for="room-code">Código de sala
+            <input id="room-code" name="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          </label>
+          <button id="join-room" type="submit">Unirse</button>
+        </form>
+      </section>
+      <p id="room-active" hidden>Sala <strong id="room-code-label"></strong></p>
+      <div id="session-controls" class="controls">
+        <button id="start" class="diagnostic-only" type="button">Crear oferta</button>
+        <button id="mic" type="button" disabled>Activar micrófono</button>
+        <button id="tone" class="diagnostic-only" type="button" disabled>Enviar tono de prueba</button>
+        <button id="ping" class="diagnostic-only" type="button" disabled>Enviar ping</button>
+        <button id="leave-room" type="button" hidden>Terminar sesión</button>
+      </div>
+      <p id="status" role="status">Esperando el inicio de la prueba.</p>
+      <div id="media-preview" class="preview">
+        <div>
+          <div id="video-stage">
+            <div id="video-content">
+              <video id="video" autoplay playsinline muted aria-label="Video del visor PICO"></video>
+              <canvas id="anchor-frame" hidden aria-hidden="true"></canvas>
+              <canvas id="anchor-overlay" aria-label="Área de dibujo sobre el video"></canvas>
+            </div>
+          </div>
+          <div class="anchor-tools">
+            <div class="annotation-controls">
+              <fieldset>
+                <legend>Modo de dibujo</legend>
+                <label><input id="mode-anchored" type="radio" name="annotation-mode" value="anchor" checked> Anclado</label>
+                <label><input id="mode-screen" type="radio" name="annotation-mode" value="screen"> Pantalla</label>
+              </fieldset>
+              <div class="controls">
+                <button id="undo" type="button" disabled>Deshacer</button>
+                <button id="clear" type="button" disabled>Borrar todo</button>
+              </div>
+            </div>
+            <p id="annotation-hint">En modo Anclado, la imagen se congela mientras dibujas.</p>
+            <p id="anchor-status" role="status">Esperando video y canal de dibujo.</p>
+            <details class="diagnostic-only">
+              <summary>Diagnóstico de anotaciones</summary>
+              <p>Confirmación de inicio</p>
+              <pre id="begin-ack">—</pre>
+              <p>Render del último lote</p>
+              <pre id="drawing-render">—</pre>
+              <p>Cancelación del trazo</p>
+              <pre id="stroke-cancelled">—</pre>
+              <p>Respuesta al trazo anclado</p>
+              <pre id="anchor-result">—</pre>
+              <p>Estado del trazo anclado</p>
+              <pre id="anchor-state">—</pre>
+              <p>Respuesta al trazo de pantalla</p>
+              <pre id="screen-result">—</pre>
+              <p>Estado del trazo de pantalla</p>
+              <pre id="screen-state">—</pre>
+              <p>Respuesta al comando</p>
+              <pre id="annotation-command">—</pre>
+              <p>Estado de las anotaciones</p>
+              <pre id="annotation-state">—</pre>
+            </details>
+          </div>
+        </div>
+        <dl>
+          <dt class="diagnostic-only">Generación</dt><dd id="generation" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Conexión</dt><dd id="connection" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">ICE</dt><dd id="ice" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Par ICE</dt><dd id="ice-pair" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Canal draw</dt><dd id="draw" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Última respuesta</dt><dd id="pong" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Cuadros decodificados</dt><dd id="frames" class="diagnostic-only">0</dd>
+          <dt class="diagnostic-only">Dimensiones</dt><dd id="dimensions" class="diagnostic-only">—</dd>
+          <dt>Micrófono</dt><dd id="mic-status">Apagado</dd>
+          <dt class="diagnostic-only">Tono de prueba</dt><dd id="tone-status" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Cuadro del trazo</dt><dd id="anchor-frame-id" class="diagnostic-only">—</dd>
+          <dt>Trazos confirmados</dt><dd id="stroke-count">—</dd>
+          <dt class="diagnostic-only">Posición del visor</dt><dd id="anchor-pose" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Error del trazo</dt><dd id="anchor-error" class="diagnostic-only">—</dd>
+          <dt class="diagnostic-only">Deriva en pantalla</dt><dd id="screen-drift" class="diagnostic-only">—</dd>
+        </dl>
+      </div>
+    </main>
+    <script type="module" src="/client.js"></script>
+  </body>
+</html>
